@@ -618,6 +618,21 @@ def test_exif_transpose_raw_profile() -> None:
     assert transposed_exif[ExifTags.Base.UserComment] == "Pillow"
 
 
+@pytest.mark.parametrize("text", ("José", "José, محمد".encode().decode("latin-1")))
+def test_exif_transpose_text(text: str) -> None:
+    # Text is read as Latin-1, so UTF-8 bytes written by other software
+    # also have to be unchanged after saving
+    exif = Image.Exif()
+    exif[ExifTags.Base.Artist] = text
+    exif[ExifTags.Base.Orientation] = 6
+
+    im = Image.new("RGB", (1, 1))
+    im.info["exif"] = exif.tobytes()
+    transposed_im = ImageOps.exif_transpose(im)
+    assert text.encode("latin-1") in transposed_im.info["exif"]
+    assert transposed_im.getexif()[ExifTags.Base.Artist] == text
+
+
 def test_exif_transpose_in_place() -> None:
     with Image.open("Tests/images/orientation_rectangle.jpg") as im:
         assert im.size == (2, 1)

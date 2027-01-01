@@ -625,6 +625,44 @@ class TestFileLibTiff(LibTiffTestCase):
                 assert reread.info["compression"] == im.info["compression"]
                 assert reread.getpixel((0, 0)) == 480
 
+    def test_latin_1_string_info(self, tmp_path: Path) -> None:
+        out = tmp_path / "temp.tif"
+        hopper("L").save(out, compression="tiff_lzw", artist="José")
+
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert reloaded.tag_v2[TiffImagePlugin.ARTIST] == "José"
+
+    def test_xmp_string_info(self, tmp_path: Path) -> None:
+        out = tmp_path / "temp.tif"
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[700] = "<x:xmpmeta>José</x:xmpmeta>"
+        hopper("L").save(out, compression="tiff_lzw", tiffinfo=ifd)
+
+        with Image.open(out) as reloaded:
+            # XMP is UTF-8, so Latin-1 would make it unreadable
+            reloaded.info["xmp"].decode("utf-8")
+
+    def test_inherited_string_info(self, tmp_path: Path) -> None:
+        # LocalizedCameraModel is UTF-8 bytes, 65001 is private text
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[50709] = b"old"
+        ifd[65001] = "old"
+        out = tmp_path / "temp.tif"
+        hopper("L").save(out, tiffinfo=ifd)
+
+        out2 = tmp_path / "temp2.tif"
+        with Image.open(out) as im:
+            assert isinstance(im, TiffImagePlugin.TiffImageFile)
+            im.tag_v2[50709] = "José"
+            im.tag_v2[65001] = "José"
+            im.save(out2, compression="tiff_lzw")
+
+        with Image.open(out2) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            reloaded.tag_v2[50709].decode("utf-8")
+            assert reloaded.tag_v2[65001] == "José"
+
     def test_g4_string_info(self, tmp_path: Path) -> None:
         """Tests String data in info directory"""
         test_file = "Tests/images/hopper_g4_500.tif"

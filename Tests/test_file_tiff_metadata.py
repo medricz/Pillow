@@ -34,14 +34,10 @@ def test_rt_metadata(tmp_path: Path) -> None:
     # Post ifd rewrite, it's defined as arbitrary bytes(7). It should
     # roundtrip with the actual bytes, rather than stripped text
     # of the premerge tests.
-    #
-    # For text items, we still have to decode('ascii','replace') because
-    # the tiff file format can't take 8 bit bytes in that field.
 
     base_text_data = "This is some arbitrary metadata for a text field"
     bin_data = base_text_data.encode("ascii") + b" \xff"
     text_data = base_text_data + " " + chr(255)
-    reloaded_text_data = base_text_data + " ?"
     float_data = 12.345
     double_data = 67.89
     info = TiffImagePlugin.ImageFileDirectory()
@@ -71,8 +67,8 @@ def test_rt_metadata(tmp_path: Path) -> None:
         assert loaded.tag[ImageJMetaData] == bin_data
         assert loaded.tag_v2[ImageJMetaData] == bin_data
 
-        assert loaded.tag[ImageDescription] == (reloaded_text_data,)
-        assert loaded.tag_v2[ImageDescription] == reloaded_text_data
+        assert loaded.tag[ImageDescription] == (text_data,)
+        assert loaded.tag_v2[ImageDescription] == text_data
 
         loaded_float = loaded.tag[TAG_IDS["RollAngle"]][0]
         assert loaded_float == pytest.approx(float_data)
