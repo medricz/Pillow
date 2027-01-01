@@ -399,3 +399,15 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+Latin-1 text in TIFF and Exif tags
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Text in TIFF and Exif tags of the ASCII type is now written as Latin-1, as it is read,
+instead of replacing all characters outside of ASCII with question marks. This means that
+names and descriptions in these tags are no longer damaged when an image is opened and
+saved again with its Exif data, even if other software wrote them as UTF-8.
+
+New strings are written as Latin-1 as well. Characters that it does not have are still
+replaced. If other software expects UTF-8 in a tag, pass UTF-8 encoded bytes instead of a
+string.

@@ -905,7 +905,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
         if isinstance(value, int):
             value = str(value)
         if not isinstance(value, bytes):
-            value = value.encode("ascii", "replace")
+            value = value.encode("latin-1", "replace")
         return value + b"\0"
 
     @_register_loader(5, 8)
@@ -1883,6 +1883,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         legacy_ifd = im.tag.to_v2()
 
     supplied_tags = {**legacy_ifd, **getattr(im, "tag_v2", {})}
+    supplied_tagtype = getattr(getattr(im, "tag_v2", None), "tagtype", {})
     if supplied_tags.get(PLANAR_CONFIGURATION) == 2 and EXTRASAMPLES in supplied_tags:
         # If the image used separate component planes,
         # then EXTRASAMPLES should be ignored when saving contiguously
@@ -2103,7 +2104,14 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
                         types[tag] = type
             if tag not in atts and tag not in blocklist:
                 if isinstance(value, str):
-                    atts[tag] = value.encode("ascii", "replace") + b"\0"
+                    # Only text is read as Latin-1. XMP, for example, is UTF-8
+                    tag_type = (
+                        types.get(tag)
+                        or TiffTags.lookup(tag).type
+                        or supplied_tagtype.get(tag)
+                    )
+                    encoding = "latin-1" if tag_type == TiffTags.ASCII else "ascii"
+                    atts[tag] = value.encode(encoding, "replace") + b"\0"
                 elif isinstance(value, IFDRational):
                     atts[tag] = float(value)
                 else:
